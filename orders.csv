@@ -1,0 +1,9 @@
+order,carrier,origin,destination,base_cents,free_minutes,hour_cents
+7148,Northline,Toronto,Montréal,128000,60,6000
+7151,Elm Freight,Ottawa,Kingston,64000,60,6000
+7162,Pine Cartage,Hamilton,Windsor,87500,90,7500
+7166,Northline,Montréal,Québec City,76800,60,6000
+7170,Cedar Haulage,London,Toronto,56500,60,6000
+7182,Elm Freight,Kingston,Ottawa,65500,60,6000
+7190,Pine Cartage,Windsor,Oakville,93200,90,7500
+7194,Cedar Haulage,London,Kitchener,42400,60,6000

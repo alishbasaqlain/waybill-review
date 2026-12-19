@@ -1,0 +1,9 @@
+ref,order,carrier,base_cents,wait_cents,note
+8842,7148,Northline,128000,18000,Three hours of detention billed for the wait at receiving.
+8843,7151,Elm Freight,64000,0,Signed delivery slip will follow in a separate batch.
+8844,7162,Pine Cartage,92500,0,Revised linehaul rate per dispatch.
+8845,7166,Northline,76800,0,Delivered to the south gate.
+8846,7170,Cedar Haulage,56500,0,Original rate as quoted.
+8847,7182,Elm Freight,65500,3000,Half an hour of detention after free time.
+8848,7190,Pine Cartage,93200,7500,Driver waited at receiving. Extra time added.
+8849,7194,Cedar Haulage,42400,0,Delivery receipt enclosed.
