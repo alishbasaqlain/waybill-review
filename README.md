@@ -8,7 +8,9 @@ On invoice **8842** the truck spent two hours at the dock. The first hour was fr
 
 ## Try the eight sample invoices
 
-Run `python app.py` with Python 3.10 or newer and open [the desk](http://127.0.0.1:8060). The app uses the standard library.
+For a quick look, download [the offline desk](docs/index.html) using GitHub's **Download raw file** button. Open it in a browser. You can inspect a correction draft, record a decision and reset the queue. Reloading clears the demo.
+
+To keep decisions between sessions, run `python app.py` with Python 3.10 or newer and open [the local desk](http://127.0.0.1:8060). The app uses the standard library.
 
 1. On **8842**, choose **Request correction**, confirm and reload. SQLite keeps the decision. No email or payment goes out.
 2. Under **Exceptions**, open **8843**. [Its receipt is missing](docs/hold.png), so the supported amount stays blank.
@@ -50,6 +52,8 @@ This assumes one bill per order and unique receipt IDs in each batch. It cannot 
 python -m unittest discover -s tests -v
 node --check desk.js
 ```
+
+Run `python make_demo.py` after UI changes. The build only accepts the original eight-invoice fixture set.
 
 The [volume test](tests/test_volume.py) generates 10,000 temporary invoices and checks that the command returns exactly 1,000 missing receipts and 1,000 offsetting errors. [GitHub Actions](https://github.com/alishbasaqlain/waybill-review/actions/workflows/check.yml) also runs [the Chrome walkthrough](browser_check.py) with Playwright 1.52.0 and a temporary database.
 

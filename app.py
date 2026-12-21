@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from brief import packet
 from review import ROOT, load
 
 DB = ROOT / "desk.sqlite"
@@ -31,7 +32,8 @@ class Desk:
         with closing(sqlite3.connect(self.path)) as conn:
             events = {(r, v): dict(action=a, recorded=t) for r, v, a, t in
                       conn.execute("SELECT ref, version, action, recorded FROM events")}
-        return [dict(row, version=revision(row), event=events.get((r, revision(row))))
+        return [dict(row, version=revision(row), draft=packet(row)["draft"],
+                     event=events.get((r, revision(row))))
                 for r, row in self.rows.items()]
 
     def record(self, ref, version, action):

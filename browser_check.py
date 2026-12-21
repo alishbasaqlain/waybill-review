@@ -27,6 +27,7 @@ def check():
                 assert "207.50" in page.inner_text("#stats")
                 page.screenshot(path="desk.png")
                 page.click("#resolve")
+                assert "CAD 60.00" in page.inner_text("#draft")
                 page.click("#cancel")
                 assert page.locator("#resolve").is_visible()
                 page.click("#resolve")
@@ -47,6 +48,21 @@ def check():
                 page.set_viewport_size({"width":390, "height":900})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 page.screenshot(path="mobile.png", full_page=True)
+                # The public page also works with no server or connectivity.
+                page.context.set_offline(True)
+                page.goto((Path(__file__).resolve().parent / "docs/index.html").as_uri())
+                assert "207.50" in page.inner_text("#stats")
+                page.click("#resolve")
+                assert "Receipt 6152" in page.inner_text("#draft")
+                page.click("#commit")
+                assert "87.50" in page.inner_text("#stats")
+                page.click("[data-filter=open]")
+                page.click("#resolve")
+                assert page.locator("#draft").count() == 0
+                page.click("#reset")
+                assert "207.50" in page.inner_text("#stats")
+                assert page.locator(".row").count() == 8
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 assert not errors, errors
                 browser.close()
         finally:

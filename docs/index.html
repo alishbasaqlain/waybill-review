@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waybill / Freight audit</title>
+<meta http-equiv="Content-Security-Policy"
+content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>*{box-sizing:border-box}
+:root{--ink:#182f2d;--muted:#546964;--line:#d7ded9;--green:#006654;--rust:#9e401d}
+body{margin:0;background:#f6f6f1;color:var(--ink);font:15px Arial,sans-serif;font-variant-numeric:tabular-nums}
+header,header div,.summary,.metrics,nav,.pair,.actions{display:flex;align-items:center;justify-content:space-between}
+header{background:#123832;color:white;height:64px;padding:0 max(4vw,calc((100% - 1200px)/2))}
+header span{margin-left:22px;border-left:1px solid #53746c;padding-left:22px;color:#e0efe9;font-size:14px}
+header strong{font-size:23px;letter-spacing:-1px;display:flex;align-items:center;gap:13px}
+i{width:25px;height:21px;transform:skew(-22deg);background:repeating-linear-gradient(to right,#c3ee87 0 6px,transparent 6px 9px)}
+main{width:92%;max-width:1200px;margin:auto}
+.summary{margin:34px 0 26px}
+h1,h2,p{margin:0}h1{font-size:37px;letter-spacing:-1.5px;margin-top:5px}h2{font-size:28px;letter-spacing:-.9px}
+.tag,small,.id{font:600 12px monospace;letter-spacing:.7px}
+.tag,.id,footer,.sub,.metrics span{color:var(--muted)}
+.metrics div{display:grid;gap:4px;padding:0 25px;border-left:1px solid #ccd4cd}
+.metrics div:last-child{padding-right:0}.metrics span,.sub,footer{font-size:14px}.metrics b{font-size:23px;letter-spacing:-.6px}
+.grid{display:grid;grid-template-columns:34% 1fr;gap:20px;align-items:start}
+article,aside{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+nav{padding:9px 13px;justify-content:start;gap:5px}
+button{font:600 14px Arial;color:var(--muted);background:white;border:0;border-radius:5px;padding:10px 14px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:var(--green);background:#e8f1eb}
+button:focus-visible{outline:3px solid #b7802f;outline-offset:-3px}
+.row{display:block;text-align:left;border-radius:0;border-top:1px solid var(--line);width:100%;padding:16px 20px;font-size:16px;color:var(--ink)}
+.row[aria-pressed=true]{box-shadow:inset 4px 0 var(--green);background:#ecf5ef;color:var(--ink)}
+.row .pair+.pair{margin-top:8px}.pair{gap:8px}
+.status{font-size:12px;display:inline-block;padding:4px 8px;background:#fbece0;color:var(--rust);border-radius:4px;font-weight:600}
+.good{color:var(--green);background:#e8f2ea}
+article{padding:28px 32px}.intro{margin:12px 0 24px}.intro .sub{margin-top:6px}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:15px}
+th,td{padding:12px 8px;border-bottom:1px solid var(--line)}
+th{background:#f3f5f2;color:var(--muted);font-size:13px}
+th:first-child,td:first-child{text-align:left;padding-left:12px}
+th:last-child,td:last-child{padding-right:12px}
+tfoot td{font-weight:bold;border:0}.diff{color:var(--rust);font-weight:bold}
+.proof{border:1px solid var(--line);padding:18px 20px;border-radius:7px;margin:18px 0 20px}
+.proof strong{font-size:16px}.proof p{margin-top:10px;line-height:1.5}
+.strip{display:flex;height:10px;gap:3px;margin:18px 0 8px}.strip span{background:#cbd7cf}.strip .bill{background:#15836a}
+.note{margin:8px 0 13px;line-height:1.5}.hint{font-size:13px;color:var(--muted)}
+.actions{border-top:1px solid var(--line);margin-top:21px;padding-top:18px;justify-content:flex-end;gap:12px}
+.actions button{padding:12px 17px;border:1px solid var(--line);color:var(--ink)}
+.actions .primary{background:var(--green);color:white;border-color:var(--green)}
+.actions .primary:hover{background:#004939}.done{background:#eaf4ee;padding:15px;margin-top:18px;line-height:1.6}
+footer{margin:16px 0 24px}#error{color:var(--rust)}.empty{padding:26px}
+@media(max-width:960px){.grid{grid-template-columns:36% 1fr}article{padding:22px 16px}nav button{font-size:13px;padding:8px}.metrics div{padding:0 12px}.row{padding:14px 10px}}
+@media(max-width:760px){.summary{align-items:start;flex-direction:column;gap:20px;margin:22px 0}.grid{display:block}.metrics{width:100%}.metrics div:first-child{border:none;padding-left:0}.metrics b{font-size:19px}.metrics span{font-size:12px}aside{margin-bottom:16px}#list{max-height:180px;overflow:auto}header div:first-child span{display:none}th,td,th:first-child,td:first-child,td:last-child,th:last-child{font-size:12px;padding:10px 3px}h2{font-size:23px}.proof{padding:12px}.pair{flex-wrap:wrap}.actions{gap:6px}.actions button{padding:10px}header span{margin-left:12px;padding-left:12px}}
+.demo{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45;color:var(--muted)}
+.demo a{color:var(--green);margin-left:auto;white-space:nowrap}
+.demo button{border:1px solid var(--line);color:var(--green);white-space:nowrap}
+#draft{background:#f3f8f5;line-height:1.45}
+@media(max-width:600px){.demo{flex-wrap:wrap;gap:8px}.demo a{margin-left:0;margin-right:auto}.demo p{width:100%}}
+</style>
+<header><div><strong><i></i>Waybill</strong><span>Freight audit</span></div><div><small>CAD</small> <span>Sample ledger</span></div></header>
+<main>
+<section class="demo">
+<p><strong>Try the desk.</strong> Review invoice 8842 or check why 8843 is on hold.
+Changes last until you reload.</p>
+<a href="https://github.com/alishbasaqlain/waybill-review">View source</a>
+<button id="reset">Reset demo</button></section>
+<section class="summary"><div><p class="tag">RECEIVING &nbsp; / &nbsp; 14 SEP 2026</p><h1>Invoice review</h1></div>
+<div class="metrics" id="stats"></div></section>
+<div class="grid">
+<aside><nav aria-label="Filter invoices"><button data-filter="all">All</button><button data-filter="open">Exceptions</button><button data-filter="closed">Reviewed</button></nav><div id="list"></div></aside>
+<article id="detail" aria-live="polite"></article>
+</div><footer>Local simulation · All records are fictional. Decisions stay in this tab.</footer>
+<p id="error" role="alert"></p>
+</main><script id="sample-data" type="application/json">[
+  {
+    "ref": "8842",
+    "order": "7148",
+    "carrier": "Northline",
+    "base_cents": "128000",
+    "wait_cents": "18000",
+    "note": "Three hours of detention billed for the wait at receiving.",
+    "billed": 146000,
+    "base": 128000,
+    "wait": 18000,
+    "team": "Dock operations",
+    "due": 134000,
+    "delta": 12000,
+    "action": "Request correction",
+    "reason": "Detention",
+    "lane": "Toronto \u2192 Montr\u00e9al",
+    "terms": {
+      "order": "7148",
+      "carrier": "Northline",
+      "origin": "Toronto",
+      "destination": "Montr\u00e9al",
+      "base_cents": "128000",
+      "free_minutes": "60",
+      "hour_cents": "6000"
+    },
+    "proof": {
+      "order": "7148",
+      "receipt": "6152",
+      "arrival": "2026-09-14T08:10",
+      "departure": "2026-09-14T10:10"
+    },
+    "minutes": 120,
+    "free": 60,
+    "blocks": 2,
+    "allowed": 6000,
+    "target": 128000,
+    "draft": "Please review invoice 8842. Receipt 6152 shows 120 minutes on site. PO 7148 includes 60 free minutes. 2 complete half-hour blocks support CAD 60.00 in detention charges. The invoice lists CAD 180.00. Please send a corrected invoice or the supporting amendment."
+  },
+  {
+    "ref": "8843",
+    "order": "7151",
+    "carrier": "Elm Freight",
+    "base_cents": "64000",
+    "wait_cents": "0",
+    "note": "Signed delivery slip will follow in a separate batch.",
+    "billed": 64000,
+    "base": 64000,
+    "wait": 0,
+    "team": "Delivery records",
+    "due": null,
+    "delta": null,
+    "action": "Hold for review",
+    "reason": "Missing receipt",
+    "lane": "Ottawa \u2192 Kingston",
+    "terms": {
+      "order": "7151",
+      "carrier": "Elm Freight",
+      "origin": "Ottawa",
+      "destination": "Kingston",
+      "base_cents": "64000",
+      "free_minutes": "60",
+      "hour_cents": "6000"
+    },
+    "draft": null
+  },
+  {
+    "ref": "8844",
+    "order": "7162",
+    "carrier": "Pine Cartage",
+    "base_cents": "92500",
+    "wait_cents": "0",
+    "note": "Revised linehaul rate per dispatch.",
+    "billed": 92500,
+    "base": 92500,
+    "wait": 0,
+    "team": "Carrier rates",
+    "due": 87500,
+    "delta": 5000,
+    "action": "Request correction",
+    "reason": "Linehaul rate",
+    "lane": "Hamilton \u2192 Windsor",
+    "terms": {
+      "order": "7162",
+      "carrier": "Pine Cartage",
+      "origin": "Hamilton",
+      "destination": "Windsor",
+      "base_cents": "87500",
+      "free_minutes": "90",
+      "hour_cents": "7500"
+    },
+    "proof": {
+      "order": "7162",
+      "receipt": "6155",
+      "arrival": "2026-09-14T09:05",
+      "departure": "2026-09-14T10:00"
+    },
+    "minutes": 55,
+    "free": 90,
+    "blocks": 0,
+    "allowed": 0,
+    "target": 87500,
+    "draft": "Please review invoice 8844. Linehaul on PO 7162 is CAD 875.00. The invoice lists CAD 925.00. Please send a corrected invoice or the supporting amendment."
+  },
+  {
+    "ref": "8845",
+    "order": "7166",
+    "carrier": "Northline",
+    "base_cents": "76800",
+    "wait_cents": "0",
+    "note": "Delivered to the south gate.",
+    "billed": 76800,
+    "base": 76800,
+    "wait": 0,
+    "team": "Unassigned",
+    "due": 76800,
+    "delta": 0,
+    "action": "Mark reviewed",
+    "reason": "Matched",
+    "lane": "Montr\u00e9al \u2192 Qu\u00e9bec City",
+    "terms": {
+      "order": "7166",
+      "carrier": "Northline",
+      "origin": "Montr\u00e9al",
+      "destination": "Qu\u00e9bec City",
+      "base_cents": "76800",
+      "free_minutes": "60",
+      "hour_cents": "6000"
+    },
+    "proof": {
+      "order": "7166",
+      "receipt": "6157",
+      "arrival": "2026-09-14T09:31",
+      "departure": "2026-09-14T10:10"
+    },
+    "minutes": 39,
+    "free": 60,
+    "blocks": 0,
+    "allowed": 0,
+    "target": 76800,
+    "draft": null
+  },
+  {
+    "ref": "8846",
+    "order": "7170",
+    "carrier": "Cedar Haulage",
+    "base_cents": "56500",
+    "wait_cents": "0",
+    "note": "Original rate as quoted.",
+    "billed": 56500,
+    "base": 56500,
+    "wait": 0,
+    "team": "Carrier rates",
+    "due": 56500,
+    "delta": 0,
+    "action": "Mark reviewed",
+    "reason": "Matched",
+    "lane": "London \u2192 Toronto",
+    "terms": {
+      "order": "7170",
+      "carrier": "Cedar Haulage",
+      "origin": "London",
+      "destination": "Toronto",
+      "base_cents": "56500",
+      "free_minutes": "60",
+      "hour_cents": "6000"
+    },
+    "proof": {
+      "order": "7170",
+      "receipt": "6160",
+      "arrival": "2026-09-14T10:45",
+      "departure": "2026-09-14T11:10"
+    },
+    "minutes": 25,
+    "free": 60,
+    "blocks": 0,
+    "allowed": 0,
+    "target": 56500,
+    "draft": null
+  },
+  {
+    "ref": "8847",
+    "order": "7182",
+    "carrier": "Elm Freight",
+    "base_cents": "65500",
+    "wait_cents": "3000",
+    "note": "Half an hour of detention after free time.",
+    "billed": 68500,
+    "base": 65500,
+    "wait": 3000,
+    "team": "Dock operations",
+    "due": 68500,
+    "delta": 0,
+    "action": "Mark reviewed",
+    "reason": "Matched",
+    "lane": "Kingston \u2192 Ottawa",
+    "terms": {
+      "order": "7182",
+      "carrier": "Elm Freight",
+      "origin": "Kingston",
+      "destination": "Ottawa",
+      "base_cents": "65500",
+      "free_minutes": "60",
+      "hour_cents": "6000"
+    },
+    "proof": {
+      "order": "7182",
+      "receipt": "6161",
+      "arrival": "2026-09-14T11:20",
+      "departure": "2026-09-14T12:50"
+    },
+    "minutes": 90,
+    "free": 60,
+    "blocks": 1,
+    "allowed": 3000,
+    "target": 65500,
+    "draft": null
+  },
+  {
+    "ref": "8848",
+    "order": "7190",
+    "carrier": "Pine Cartage",
+    "base_cents": "93200",
+    "wait_cents": "7500",
+    "note": "Driver waited at receiving. Extra time added.",
+    "billed": 100700,
+    "base": 93200,
+    "wait": 7500,
+    "team": "Dock operations",
+    "due": 96950,
+    "delta": 3750,
+    "action": "Request correction",
+    "reason": "Detention",
+    "lane": "Windsor \u2192 Oakville",
+    "terms": {
+      "order": "7190",
+      "carrier": "Pine Cartage",
+      "origin": "Windsor",
+      "destination": "Oakville",
+      "base_cents": "93200",
+      "free_minutes": "90",
+      "hour_cents": "7500"
+    },
+    "proof": {
+      "order": "7190",
+      "receipt": "6163",
+      "arrival": "2026-09-14T11:25",
+      "departure": "2026-09-14T13:30"
+    },
+    "minutes": 125,
+    "free": 90,
+    "blocks": 1,
+    "allowed": 3750,
+    "target": 93200,
+    "draft": "Please review invoice 8848. Receipt 6163 shows 125 minutes on site. PO 7190 includes 90 free minutes. 1 complete half-hour blocks support CAD 37.50 in detention charges. The invoice lists CAD 75.00. Please send a corrected invoice or the supporting amendment."
+  },
+  {
+    "ref": "8849",
+    "order": "7194",
+    "carrier": "Cedar Haulage",
+    "base_cents": "42400",
+    "wait_cents": "0",
+    "note": "Delivery receipt enclosed.",
+    "billed": 42400,
+    "base": 42400,
+    "wait": 0,
+    "team": "Delivery records",
+    "due": 42400,
+    "delta": 0,
+    "action": "Mark reviewed",
+    "reason": "Matched",
+    "lane": "London \u2192 Kitchener",
+    "terms": {
+      "order": "7194",
+      "carrier": "Cedar Haulage",
+      "origin": "London",
+      "destination": "Kitchener",
+      "base_cents": "42400",
+      "free_minutes": "60",
+      "hour_cents": "6000"
+    },
+    "proof": {
+      "order": "7194",
+      "receipt": "6165",
+      "arrival": "2026-09-14T12:05",
+      "departure": "2026-09-14T12:46"
+    },
+    "minutes": 41,
+    "free": 60,
+    "blocks": 0,
+    "allowed": 0,
+    "target": 42400,
+    "draft": null
+  }
+]</script>
+<script>"use strict";
+const $ = id => document.getElementById(id);
+const amount = cents => cents == null ? "—" : new Intl.NumberFormat("en-CA", {
+  style: "currency", currency: "CAD"
+}).format(cents / 100);
+const esc = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+
+const preview = $("sample-data");
+let rows = [], token, filter = "all", active, confirming = null;
+const isOpen = row => !row.event && row.reason !== "Matched";
+const labels = {"Request correction":"Correction requested","Hold for review":"On hold",
+                "Escalate":"Escalated","Mark reviewed":"Reviewed"};
+
+function priceLine(title, billed, expected) {
+  const gap = expected == null ? null : billed - expected;
+  const variance = (gap > 0 ? "+" : "") + amount(gap);
+  return `<tr><td>${title}</td><td>${amount(billed)}</td><td>${amount(expected)}</td>
+          <td class="${gap ? "diff" : ""}">${variance}</td></tr>`;
+}
+
+function evidence(r) {
+  if (!r.proof) return `<div class="proof"><strong>${esc(r.reason)}</strong>
+    <p>Unable to verify this shipment. Hold the invoice until a single matching order and receipt are available.</p></div>`;
+  const {arrival, departure, receipt} = r.proof;
+  const free = Math.min(r.free, r.minutes), paid = r.blocks * 30;
+  const rest = r.minutes - free - paid;
+  return `<div class="proof"><div class="pair"><strong>Dock time · ${r.minutes} min</strong>
+    <span class="id">RECEIPT ${esc(receipt)}</span></div>
+    <div class="strip" aria-hidden="true">${[free,paid,rest].map((m,i) => m ?
+      '<span class="'+(i===1?'bill':'')+'">'+m+'</span>' : '').join('')}</div>
+    <div class="pair sub"><span>${arrival.slice(-5)} in</span><span>${departure.slice(-5)} out</span></div>
+    <p>${r.free} minutes free, then ${amount(Number(r.terms.hour_cents))} per hour in completed 30-minute blocks.
+    <b>${paid} billable minutes.</b></p></div>`;
+}
+
+function controls(r) {
+  if (r.event) return `<div class="done"><b>${labels[r.event.action]}</b> · ${esc(r.event.recorded)} UTC<br>
+    ${preview ? "Saved until you reset the demo." : "Recorded locally."} No message or payment sent.</div>`;
+  if (confirming) return `${confirming === "Request correction" && r.draft ?
+    `<div class="proof" id="draft"><strong>Correction draft</strong><p>${esc(r.draft)}</p></div>` : ""}
+    <div class="actions"><span>Record this decision?</span>
+    <button id="cancel">Cancel</button><button class="primary" id="commit">Confirm</button></div>
+    <p class="hint">${confirming} · Invoice ${esc(r.ref)} · ${preview ? "Demo only" : "Local ledger only"}</p>`;
+  return `<div class="actions"><button id="escalate">Escalate</button>
+    <button class="primary" id="resolve">${r.action}</button></div>`;
+}
+
+function render() {
+  const open = rows.filter(isOpen);
+  const stats = [["Invoices", rows.length],["Open exceptions",open.length],
+    ["Flagged excess",amount(open.reduce((n,r)=>n+Math.max(0,r.delta||0),0))]];
+  $("stats").innerHTML = stats.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("");
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.filter===filter));
+  const visible = rows.filter(r=>filter==="all" || (filter==="open" ? isOpen(r) : r.event));
+  const r = visible.find(row=>row.ref===active) || visible[0];
+  active = r?.ref;
+  $("list").innerHTML = visible.map(x=>`<button class="row" aria-pressed="${x===r}">
+    <span class="pair"><span>${esc(x.carrier)}</span><b>${amount(x.billed)}</b></span>
+    <span class="pair"><span class="id">INV ${esc(x.ref)}</span>
+    <span class="status ${isOpen(x)?"":"good"}">${esc(x.event ? labels[x.event.action] : x.reason)}</span></span></button>`).join("")
+    || '<p class="empty">No invoices in this view.</p>';
+  document.querySelectorAll(".row").forEach((b,i)=>b.onclick=()=>select(visible[i].ref));
+  if (!r) {
+    $("detail").textContent="Choose another queue to view invoices.";
+    return;
+  }
+  $("detail").innerHTML = `<div class="pair"><span class="tag">INV ${esc(r.ref)} &nbsp;/&nbsp; PO ${esc(r.order)}</span>
+    <span class="status ${r.reason==="Matched"?"good":""}">${esc(r.reason)}</span></div>
+    <div class="intro"><h2>${esc(r.carrier)}</h2><p class="sub">${esc(r.lane)}</p></div>
+    <table><thead><tr><th>Charge</th><th>Invoiced</th><th>Supported</th><th>Variance</th></tr></thead>
+    <tbody>${priceLine("Linehaul",r.base,r.target)}${priceLine("Detention",r.wait,r.allowed)}</tbody>
+    <tfoot>${priceLine("Total",r.billed,r.due)}</tfoot></table>
+    ${evidence(r)}<p class="tag">CARRIER NOTE</p><p class="note">“${esc(r.note)}”</p>
+    <p class="hint">Suggested team · <b>${esc(r.team)}</b> &nbsp; / &nbsp; Local classifier</p>${controls(r)}`;
+  // Size the time bands from the same minute counts shown in the evidence.
+  document.querySelectorAll(".strip span").forEach(s=>{
+    s.style.flexGrow = Number(s.textContent);
+    s.textContent = "";
+  });
+  if ($("resolve")) $("resolve").onclick=()=>{confirming=r.action;render()};
+  if ($("escalate")) $("escalate").onclick=()=>{confirming="Escalate";render()};
+  if ($("cancel")) $("cancel").onclick=()=>select(r.ref);
+  if ($("commit")) $("commit").onclick=async()=>{
+    if (preview) {
+      r.event = {action:confirming, recorded:new Date().toISOString().slice(0,19).replace("T"," ")};
+      select(r.ref);
+      return;
+    }
+    $("commit").disabled=true;
+    try {
+      const result=await fetch("/decision",{method:"POST",headers:{"Content-Type":"application/json","X-Desk":token},
+        body:JSON.stringify({ref:r.ref,version:r.version,action:confirming})});
+      if (!result.ok) throw Error("Check current status before retrying.");
+      confirming=null;
+      await refresh();
+    } catch {showError()}
+  };
+}
+
+function select(ref){active=ref;confirming=null;render()}
+function showError(){$("error").textContent="Could not verify the ledger. Reload to check the saved decision."}
+async function refresh(){
+  const result=await fetch("/desk");
+  if (!result.ok) throw Error();
+  ({rows,token}=await result.json());
+  render();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;select(null)});
+if (preview) {
+  $("reset").onclick=()=>{
+    rows=JSON.parse(preview.textContent);
+    filter="all";
+    select(null);
+  };
+  $("reset").click();
+} else {
+  refresh().catch(showError);
+}
+</script>
+</html>

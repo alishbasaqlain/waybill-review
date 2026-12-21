@@ -5,6 +5,7 @@ const amount = cents => cents == null ? "—" : new Intl.NumberFormat("en-CA", {
 }).format(cents / 100);
 const esc = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
+const preview = $("sample-data");
 let rows = [], token, filter = "all", active, confirming = null;
 const isOpen = row => !row.event && row.reason !== "Matched";
 const labels = {"Request correction":"Correction requested","Hold for review":"On hold",
@@ -34,10 +35,12 @@ function evidence(r) {
 
 function controls(r) {
   if (r.event) return `<div class="done"><b>${labels[r.event.action]}</b> · ${esc(r.event.recorded)} UTC<br>
-    Recorded locally. No message or payment sent.</div>`;
-  if (confirming) return `<div class="actions"><span>Record this decision?</span>
+    ${preview ? "Saved until you reset the demo." : "Recorded locally."} No message or payment sent.</div>`;
+  if (confirming) return `${confirming === "Request correction" && r.draft ?
+    `<div class="proof" id="draft"><strong>Correction draft</strong><p>${esc(r.draft)}</p></div>` : ""}
+    <div class="actions"><span>Record this decision?</span>
     <button id="cancel">Cancel</button><button class="primary" id="commit">Confirm</button></div>
-    <p class="hint">${confirming} · Invoice ${esc(r.ref)} · Local ledger only</p>`;
+    <p class="hint">${confirming} · Invoice ${esc(r.ref)} · ${preview ? "Demo only" : "Local ledger only"}</p>`;
   return `<div class="actions"><button id="escalate">Escalate</button>
     <button class="primary" id="resolve">${r.action}</button></div>`;
 }
@@ -78,6 +81,11 @@ function render() {
   if ($("escalate")) $("escalate").onclick=()=>{confirming="Escalate";render()};
   if ($("cancel")) $("cancel").onclick=()=>select(r.ref);
   if ($("commit")) $("commit").onclick=async()=>{
+    if (preview) {
+      r.event = {action:confirming, recorded:new Date().toISOString().slice(0,19).replace("T"," ")};
+      select(r.ref);
+      return;
+    }
     $("commit").disabled=true;
     try {
       const result=await fetch("/decision",{method:"POST",headers:{"Content-Type":"application/json","X-Desk":token},
@@ -98,4 +106,13 @@ async function refresh(){
   render();
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;select(null)});
-refresh().catch(showError);
+if (preview) {
+  $("reset").onclick=()=>{
+    rows=JSON.parse(preview.textContent);
+    filter="all";
+    select(null);
+  };
+  $("reset").click();
+} else {
+  refresh().catch(showError);
+}
