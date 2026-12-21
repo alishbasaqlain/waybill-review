@@ -1,4 +1,4 @@
-"""Reconcile three independent fixture feeds in integer cents."""
+"""Reconcile three CSV feeds in integer cents."""
 import csv
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -9,9 +9,39 @@ from triage import suggest
 ROOT = Path(__file__).resolve().parent
 
 
-def feed(name):
-    with (ROOT / (name + ".csv")).open(encoding="utf-8", newline="") as source:
-        return list(csv.DictReader(source))
+COLUMNS = {
+    "invoices": "ref order carrier base_cents wait_cents note".split(),
+    "orders": "order carrier origin destination base_cents free_minutes hour_cents".split(),
+    "receipts": "order receipt arrival departure".split(),
+}
+
+
+def feed(name, folder=ROOT):
+    """Reject malformed batches before any result is printed or recorded."""
+    required = COLUMNS[name]
+    with (folder / (name + ".csv")).open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source, strict=True)
+        if sorted(reader.fieldnames or []) != sorted(required):
+            raise ValueError(f"{name}.csv needs exactly these columns: {', '.join(required)}")
+        rows = []
+        for row in reader:
+            location = f"{name}.csv line {reader.line_num}"
+            if None in row or None in row.values():
+                raise ValueError(f"{location}: wrong number of fields")
+            for field, raw in row.items():
+                value = raw.strip()
+                if not value and field not in {"note", "arrival", "departure"}:
+                    raise ValueError(f"{location}: empty {field}")
+                if field.endswith("_cents") or field == "free_minutes":
+                    try:
+                        number = cents(value)
+                    except ValueError as exc:
+                        raise ValueError(f"{location}: invalid {field}") from exc
+                    if field == "hour_cents" and number % 2:
+                        raise ValueError(f"{location}: fractional cent per half hour")
+                row[field] = value
+            rows.append(row)
+        return rows
 
 
 def cents(value):
@@ -101,5 +131,6 @@ def reconcile_batch(orders, receipts, invoices):
     return rows
 
 
-def load():
-    return reconcile_batch(*(feed(name) for name in ("orders", "receipts", "invoices")))
+def load(folder=ROOT):
+    return reconcile_batch(feed("orders", folder), feed("receipts", folder),
+                           feed("invoices", folder))
