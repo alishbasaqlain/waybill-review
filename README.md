@@ -1,5 +1,7 @@
 # Waybill Review
 
+**[Try the live demo](https://alishbasaqlain.github.io/waybill-review/)** · [Check CSV files](#check-a-folder-of-csv-exports) · [Read the pricing code](review.py)
+
 A local review desk for freight invoices. It checks the quoted freight rate against the purchase order and the waiting charge against the dock receipt.
 
 On invoice **8842** the truck spent two hours at the dock. The first hour was free. At CAD 60 an hour, the carrier billed CAD 180 for a wait worth CAD 60. The reviewer can see the **CAD 120 difference** before deciding what to do.
@@ -8,7 +10,7 @@ On invoice **8842** the truck spent two hours at the dock. The first hour was fr
 
 ## Try the eight sample invoices
 
-For a quick look, download [the offline desk](docs/index.html) using GitHub's **Download raw file** button. Open it in a browser. You can inspect a correction draft, record a decision and reset the queue. Reloading clears the demo.
+The live demo runs entirely in your tab. For an offline copy, download [the offline desk](docs/index.html) using GitHub's **Download raw file** button. Open it in a browser. You can inspect a correction draft, record a decision and reset the queue. Reloading clears the demo.
 
 To keep decisions between sessions, run `python app.py` with Python 3.10 or newer and open [the local desk](http://127.0.0.1:8060). The app uses the standard library.
 
