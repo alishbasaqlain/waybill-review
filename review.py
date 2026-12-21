@@ -1,5 +1,6 @@
 """Reconcile three independent fixture feeds in integer cents."""
 import csv
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
@@ -20,9 +21,11 @@ def cents(value):
 
 
 def reconcile(invoice, orders, receipts):
-    key = invoice["order"]
-    matches = [o for o in orders if o["order"] == key]
-    proofs = [p for p in receipts if p["order"] == key]
+    """Check one invoice. Use reconcile_batch for checks across invoices."""
+    return reconcile_batch(orders, receipts, [invoice])[invoice["ref"]]
+
+
+def price(invoice, matches, proofs, *, duplicate_bill=False, reused_receipt=False):
     base, wait = cents(invoice["base_cents"]), cents(invoice["wait_cents"])
     item = dict(invoice, billed=base + wait, base=base, wait=wait,
                 team=suggest(invoice["note"]), due=None, delta=None,
@@ -31,8 +34,14 @@ def reconcile(invoice, orders, receipts):
         return item
     order = matches[0]
     item.update(lane=order["origin"] + " → " + order["destination"], terms=order)
+    if duplicate_bill:
+        item["reason"] = "Multiple invoices for order"
+        return item
     if len(proofs) != 1:
         item["reason"] = "Missing receipt" if not proofs else "Conflicting receipts"
+        return item
+    if reused_receipt:
+        item["reason"] = "Receipt reused across orders"
         return item
     proof = proofs[0]
     try:
@@ -65,9 +74,32 @@ def reconcile(invoice, orders, receipts):
     return item
 
 
-def load():
-    orders, receipts, invoices = map(feed, ("orders", "receipts", "invoices"))
-    rows = {i["ref"]: reconcile(i, orders, receipts) for i in invoices}
-    if len(rows) != len(invoices):
-        raise ValueError("Duplicate invoice reference")
+def by_order(records):
+    index = defaultdict(list)
+    for row in records:
+        index[row["order"]].append(row)
+    return index
+
+
+def reconcile_batch(orders, receipts, invoices):
+    """One order covers one shipment. Never pick a winner by CSV row order."""
+    terms = by_order(orders)
+    proofs = by_order(receipts)
+    receipt_counts = Counter(p["receipt"] for p in receipts)
+    bill_counts = Counter(i["order"] for i in invoices)
+    rows = {}
+    for bill in invoices:
+        ref, key = bill["ref"], bill["order"]
+        if ref in rows:
+            raise ValueError("Duplicate invoice reference")
+        evidence = proofs[key]
+        rows[ref] = price(
+            bill, terms[key], evidence,
+            duplicate_bill=bill_counts[key] > 1,
+            reused_receipt=len(evidence) == 1 and receipt_counts[evidence[0]["receipt"]] > 1,
+        )
     return rows
+
+
+def load():
+    return reconcile_batch(*(feed(name) for name in ("orders", "receipts", "invoices")))

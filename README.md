@@ -25,6 +25,12 @@ python brief.py 8843
 
 The first command prints a JSON evidence packet with a suggested correction request. The second leaves the draft empty. [See the hold queue](docs/hold.png).
 
+## A duplicate that slipped through
+
+I copied invoice 8845, gave it a new invoice number and left order 7166 alone. Both copies passed the original check. Each had a matching price and the same valid receipt.
+
+This demo assumes one bill per order and unique receipt numbers across the batch. It now indexes the whole batch before pricing. Both copies go on hold, whichever arrives first. A receipt used on two different orders also blocks both. Split billing needs a separate allocation rule. [Regression tests](tests/test_duplicates.py)
+
 ## What runs where
 
 | Stage | Input and output | Boundary |
